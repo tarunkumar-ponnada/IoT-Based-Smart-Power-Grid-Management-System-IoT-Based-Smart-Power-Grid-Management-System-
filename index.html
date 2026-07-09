@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IntelliGrid - IoT Smart Power Grid Management System</title>
+    <!-- Fonts and Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Paho MQTT client -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"
+        type="text/javascript"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="glow-bg"></div>
+    <div class="app-container">
+
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-bolt-lightning bolt-glow"></i>
+                </div>
+                <div>
+                    <h1>INTELLIGRID</h1>
+                    <p class="subtitle">IoT-Based Smart Power Grid node v1.0.2</p>
+                </div>
+            </div>
+
+            <div class="connection-status-panel">
+                <div class="status-indicator">
+                    <span id="mqtt-dot" class="dot idle"></span>
+                    <span id="mqtt-status-text">CONNECTING TO MQTT...</span>
+                </div>
+                <div class="broker-info">
+                    <i class="fa-solid fa-server"></i> <span id="broker-url">broker.hivemq.com:8000</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN LAYOUT -->
+        <main class="main-layout">
+
+            <!-- LEFT PANEL: ESP32 HARDWARE SIMULATOR -->
+            <section class="panel simulator-panel">
+                <div class="panel-header">
+                    <h2><i class="fa-solid fa-microchip"></i> ESP32 Node Simulator</h2>
+                    <span class="badge hardware-badge">PHYSICAL HARDWARE INPUTS</span>
+                </div>
+
+                <div class="hardware-box">
+                    <!-- LED Indicators -->
+                    <div class="led-bar">
+                        <div class="led-item">
+                            <div id="led-pwr" class="led led-green active"></div>
+                            <span>PWR</span>
+                        </div>
+                        <div class="led-item">
+                            <div id="led-wifi" class="led led-blue active"></div>
+                            <span>WIFI/MQTT</span>
+                        </div>
+                        <div class="led-item">
+                            <div id="led-flt" class="led led-red"></div>
+                            <span>FAULT</span>
+                        </div>
+                    </div>
+
+                    <!-- Micro OLED Display Screen -->
+                    <div class="oled-display">
+                        <div class="oled-header">ESP32 OLED DISPLAY</div>
+                        <div class="oled-content">
+                            <div class="oled-line status-line">GRID STATE: <span id="oled-state"
+                                    class="text-normal">NORMAL</span></div>
+                            <div class="oled-grid">
+                                <div>V: <span id="oled-v">220.0</span>V</div>
+                                <div>I: <span id="oled-i">2.10</span>A</div>
+                                <div>P: <span id="oled-p">462.0</span>W</div>
+                                <div>E: <span id="oled-e">0.0000</span>Wh</div>
+                            </div>
+                            <div class="oled-progress-bar">
+                                <div id="oled-progress-fill" style="width: 42%;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide Controls -->
+                    <div class="simulator-controls">
+                        <div class="control-group">
+                            <div class="control-label">
+                                <span><i class="fa-solid fa-wave-square"></i> AC Line Voltage (V)</span>
+                                <span class="control-value"><span id="val-voltage">220</span> V</span>
+                            </div>
+                            <input type="range" id="input-voltage" min="150" max="280" value="220" class="range-slider">
+                            <div class="slider-ticks">
+                                <span>150V (Brownout)</span>
+                                <span>220V</span>
+                                <span>280V (Surge)</span>
+                            </div>
+                        </div>
+
+                        <div class="control-group">
+                            <div class="control-label">
+                                <span><i class="fa-solid fa-plug"></i> Connected Load Current (A)</span>
+                                <span class="control-value"><span id="val-current">2.10</span> A</span>
+                            </div>
+                            <input type="range" id="input-current" min="0" max="8" step="0.05" value="2.1"
+                                class="range-slider">
+                            <div class="slider-ticks">
+                                <span>0A (No Load)</span>
+                                <span>5A (Limit)</span>
+                                <span>8A (Short)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Physical Relay Contactor Module -->
+                    <div class="relay-module">
+                        <div class="relay-label">AUTOMATED SAFETY CONTACT TRIP RELAY</div>
+                        <div class="relay-card">
+                            <div class="relay-coil">
+                                <span class="coil-label">COIL DRIVE</span>
+                                <span id="relay-coil-state" class="coil-state state-energized">ENERGIZED</span>
+                            </div>
+                            <div class="relay-switch-visual">
+                                <div id="relay-lever" class="lever closed"></div>
+                                <div class="contacts">
+                                    <span class="contact-point"></span>
+                                    <span class="contact-point"></span>
+                                </div>
+                            </div>
+                            <div class="relay-status-text">
+                                <span id="relay-health-txt">SUB-CIRCUIT ISOLATION: <b>CLOSED (ACTIVE)</b></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Hardware Buttons -->
+                    <div class="hardware-buttons">
+                        <button id="btn-hardware-reset" class="btn btn-primary btn-glow">
+                            <i class="fa-solid fa-rotate-right"></i> MANUAL RELAY RESET
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- RIGHT PANEL: CLOUD MONITORING DASHBOARD -->
+            <section class="panel dashboard-panel">
+                <div class="panel-header">
+                    <h2><i class="fa-solid fa-chart-line"></i> Cloud Analytics Dashboard</h2>
+                    <span class="badge cloud-badge"><i class="fa-solid fa-cloud"></i> MQTT BROADCAST</span>
+                </div>
+
+                <!-- DASHBOARD TILES -->
+                <div class="dashboard-grid">
+                    <!-- CARD 1: VOLTAGE -->
+                    <div class="tile-card" id="card-voltage">
+                        <div class="tile-icon"><i class="fa-solid fa-gauge-high"></i></div>
+                        <div class="tile-details">
+                            <h3>Grid Voltage</h3>
+                            <div class="tile-value"><span id="dash-voltage">220.0</span> <span class="unit">V</span>
+                            </div>
+                            <div class="tile-status text-normal" id="dash-voltage-status">Stable Grid</div>
+                        </div>
+                    </div>
+
+                    <!-- CARD 2: CURRENT -->
+                    <div class="tile-card" id="card-current">
+                        <div class="tile-icon"><i class="fa-solid fa-arrows-left-right"></i></div>
+                        <div class="tile-details">
+                            <h3>Current Load</h3>
+                            <div class="tile-value"><span id="dash-current">2.10</span> <span class="unit">A</span>
+                            </div>
+                            <div class="tile-status text-normal" id="dash-current-status">Safe Draw (Max 5A)</div>
+                        </div>
+                    </div>
+
+                    <!-- CARD 3: POWER -->
+                    <div class="tile-card" id="card-power">
+                        <div class="tile-icon"><i class="fa-solid fa-bolt"></i></div>
+                        <div class="tile-details">
+                            <h3>Active Power</h3>
+                            <div class="tile-value"><span id="dash-power">462.0</span> <span class="unit">W</span></div>
+                            <div class="tile-status" id="dash-power-status">Active Load Grid</div>
+                        </div>
+                    </div>
+
+                    <!-- CARD 4: ENERGY -->
+                    <div class="tile-card" id="card-energy">
+                        <div class="tile-icon"><i class="fa-solid fa-hourglass-half"></i></div>
+                        <div class="tile-details">
+                            <h3>Energy Meter</h3>
+                            <div class="tile-value"><span id="dash-energy">0.0000</span> <span class="unit">Wh</span>
+                            </div>
+                            <div class="tile-status text-normal">Accumulated</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LIVE PLOT -->
+                <div class="chart-container">
+                    <div class="chart-header">
+                        <h3><i class="fa-solid fa-wave-square"></i> Real-time Load Trends (Live Feed)</h3>
+                        <div class="chart-legend">
+                            <span class="legend-item"><span class="legend-color voltage-line"></span> Voltage (V)</span>
+                            <span class="legend-item"><span class="legend-color current-line"></span> Current (A x
+                                10)</span>
+                        </div>
+                    </div>
+                    <div class="canvas-wrapper">
+                        <canvas id="metricsChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- MONOSPACE TERMINAL & SYSTEM LOGS -->
+                <div class="terminal-panel">
+                    <div class="terminal-header">
+                        <div class="terminal-dots">
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </div>
+                        <div class="terminal-title">ESP32 UART CONSOLE & MQTT BUS MONITOR</div>
+                        <button id="btn-clear-logs" class="btn-clear"><i class="fa-solid fa-trash-can"></i>
+                            Clear</button>
+                    </div>
+                    <div id="terminal-body" class="terminal-body">
+                        <div class="log-line system-msg">[SYSTEM]: IntelliGrid virtual firmware initialized. Connecting
+                            Web Client...</div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- FOOTER -->
+        <footer class="app-footer">
+            <p>Designed for IoT-based Smart Power Grid Infrastructure. Safe range constraints: 190V - 250V AC, 5.0A
+                current max limit.</p>
+        </footer>
+    </div>
+
+    <!-- Custom JavaScript -->
+    <script src="app.js"></script>
+</body>
+
+</html>
